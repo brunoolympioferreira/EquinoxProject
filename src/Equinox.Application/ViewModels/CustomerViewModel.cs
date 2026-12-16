@@ -17,6 +17,7 @@ namespace Equinox.Application.ViewModels
 
         [Required(ErrorMessage = "The E-mail is Required")]
         [EmailAddress]
+        [MaxLength(100, ErrorMessage = "O e-mail deve ter no máximo 100 caracteres")]
         [DisplayName("E-mail")]
         public string Email { get; set; }
 
