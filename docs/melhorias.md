@@ -6,6 +6,7 @@ Revisão geral do código, feita em 07/12/2026. As 12 melhorias estão em ordem,
 
 | # | Melhoria | Decisão |
 |---|---|---|
+| 13 | Instância LocalDB quebrada: API não acessa o banco | **Prioridade máxima na próxima leva de correções** |
 | 1 | XSS armazenado no histórico de clientes | Aplicada |
 | 2 | `HistoryData` estático causa condição de corrida | Aplicada |
 | 3 | Limites de nome e e-mail maiores que as colunas | Aplicada |
@@ -18,6 +19,32 @@ Revisão geral do código, feita em 07/12/2026. As 12 melhorias estão em ordem,
 | 10 | `.Result` no `JwtBuilder` | Recusada |
 | 11 | E-mail único sem índice e sem normalização | Recusada |
 | 12 | Event store gravado antes do commit e em paralelo | Recusada |
+
+## Prioridade máxima: próxima leva de correções
+
+### 13. Instância LocalDB quebrada: API não acessa o banco
+- **Registrado em:** 16/12/2026, durante a verificação da migração para .NET 10 (`docs/migracao-net10.md`).
+- **Onde:** ambiente local, fora do repositório. A API usa `(localdb)\mssqllocaldb` (`src/Equinox.Services.Api/appsettings.Development.json`).
+- **Problema:** os endpoints de clientes da API respondem 500. O `GET /customer` falha com `SqlException`: *"Local Database Runtime error 50: Cannot create an automatic instance"*. No log de eventos do Windows (Application, origem `SQLLocalDB 17.0`), a causa aparece como `LocalDB parent instance version is invalid: MSSQL13E.LOCALDB`.
+  - A instância `MSSQLLocalDB` foi criada com o LocalDB do SQL Server 2016 (13.0), que já foi desinstalado. Só estão instalados o 2019 (15.0) e o 2025 (17.0), e nenhum dos dois abre essa instância. O `sqllocaldb info MSSQLLocalDB` também falha.
+  - O banco `Equinox` nunca foi criado nesta máquina: não existe nenhum `Equinox*.mdf` no perfil do usuário.
+  - Não é efeito da migração: o erro é igual em .NET 9 e .NET 10, porque a falha acontece no LocalDB, antes de o código do Equinox entrar em ação.
+- **O que fazer:**
+  1. Verificar se algum outro projeto usa bancos registrados na instância `MSSQLLocalDB`. Ao recriá-la, esses bancos deixam de aparecer, mas os arquivos `.mdf` continuam no disco e podem ser anexados de novo.
+  2. Recriar a instância com a versão mais nova instalada:
+     ```powershell
+     sqllocaldb stop MSSQLLocalDB
+     sqllocaldb delete MSSQLLocalDB
+     sqllocaldb create MSSQLLocalDB -s
+     sqllocaldb info MSSQLLocalDB   # deve mostrar a versão 17.0 e o estado "Running"
+     ```
+  3. Criar o banco e o schema, porque a API não aplica migrations:
+     ```powershell
+     sqlcmd -S "(localdb)\MSSQLLocalDB" -i sql\GenerateDataBase.sql
+     ```
+  4. Subir a API (comando do CLAUDE.md) e conferir se `GET /customer` responde 200. Depois, testar o cadastro com token.
+- **Fora do escopo:** mesmo com o banco no ar, o login da API continua dando erro 500 porque o Identity usa SQLite com uma connection string de SQL Server (ver CLAUDE.md). É outro problema e deve ser tratado à parte.
+- **Risco:** baixo para o código, porque nada no repositório muda. É médio para o ambiente: apagar a instância afeta outros projetos que a usem. **Ganho:** alto, porque sem isso não dá para testar nenhum endpoint de clientes da API.
 
 ## Aceitas
 
