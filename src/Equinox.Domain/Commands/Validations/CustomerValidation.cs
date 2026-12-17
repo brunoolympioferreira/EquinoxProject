@@ -9,7 +9,7 @@ namespace Equinox.Domain.Commands.Validations
         {
             RuleFor(c => c.Name)
                 .NotEmpty().WithMessage("Please ensure you have entered the Name")
-                .Length(2, 150).WithMessage("The Name must have between 2 and 150 characters");
+                .Length(2, 100).WithMessage("O nome deve ter entre 2 e 100 caracteres");
         }
 
         protected void ValidateBirthDate()
@@ -24,7 +24,8 @@ namespace Equinox.Domain.Commands.Validations
         {
             RuleFor(c => c.Email)
                 .NotEmpty()
-                .EmailAddress();
+                .EmailAddress()
+                .MaximumLength(100).WithMessage("O e-mail deve ter no máximo 100 caracteres");
         }
 
         protected void ValidateId()
